@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <title>高郁钧特别版</title>
+  <meta name="description" content="一个只属于两个人的天气、告白与共享云日记本。" />
+  <meta name="theme-color" content="#f8c8d8" />
+
+  <!-- iOS Web App -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="高郁钧" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Quicksand:wght@300;400;600;700&family=Noto+Serif+SC:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg-1: #fff8fb;
+      --bg-2: #fff1f5;
+      --card: rgba(255,255,255,0.78);
+      --card-strong: rgba(255,255,255,0.9);
+      --line: rgba(255, 170, 190, 0.28);
+      --text: #5b4450;
+      --muted: #8e7280;
+      --primary: #ea6f95;
+      --primary-2: #ff9ab2;
+      --accent: #ffd6e2;
+      --shadow: 0 18px 45px rgba(234, 111, 149, 0.14);
+      --shadow-soft: 0 8px 24px rgba(234, 111, 149, 0.10);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: 'Quicksand', sans-serif;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(255, 193, 214, 0.45), transparent 34%),
+        radial-gradient(circle at top right, rgba(255, 230, 188, 0.40), transparent 30%),
+        linear-gradient(135deg, #fff7fa 0%, #fff0f6 50%, #fffdfd 100%);
+    }
+
+    #app {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      padding: 20px;
+      position: relative;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-image: url('https://images.unsplash.com/photo-1534088568595-a066f410bcda?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80');
+      isolation: isolate;
+    }
+
+    #app::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.32), rgba(255,255,255,0.52)),
+        radial-gradient(circle at 20% 20%, rgba(255, 206, 224, 0.35), transparent 25%),
+        radial-gradient(circle at 80% 0%, rgba(255, 235, 210, 0.35), transparent 20%);
+      z-index: -2;
+      backdrop-filter: blur(2px);
+    }
+
+    #app::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.52);
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    #confetti-canvas {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 99;
+    }
+
+    .page {
+      display: none;
+      flex-direction: column;
+      animation: fadeIn 0.55s ease;
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      padding: 10px 2px 24px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(234,111,149,0.35) transparent;
+    }
+
+    .page::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .page::-webkit-scrollbar-thumb {
+      background: rgba(234,111,149,0.28);
+      border-radius: 999px;
+    }
+
+    .page.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    #splash {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .splash-text {
+      font-family: 'Caveat', cursive;
+      font-size: clamp(28px, 8vw, 40px);
+      font-weight: 700;
+      color: #b54f73;
+      line-height: 1.35;
+      background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,248,251,0.88));
+      padding: 34px 26px;
+      border-radius: 36px;
+      box-shadow: var(--shadow);
+      text-shadow: 0 1px 2px rgba(255,255,255,0.6);
+      animation: pulse 2.2s infinite ease-in-out;
+      border: 1px solid rgba(255, 181, 203, 0.35);
+      backdrop-filter: blur(12px);
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.025); }
+      100% { transform: scale(1); }
+    }
+
+    .splash-text small {
+      font-size: clamp(16px, 4vw, 20px);
+      color: #8f5e5e;
+      display: block;
+      margin-top: 14px;
+      font-family: 'Quicksand', sans-serif;
+      font-weight: 400;
+    }
+
+    #global-message {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      right: 18px;
+      border-radius: 16px;
+      padding: 14px 16px;
+      z-index: 9999;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 14px 30px rgba(0,0,0,0.12);
+      backdrop-filter: blur(10px);
+      font-weight: 700;
+    }
+
+    .weather-card,
+    .heart-section,
+    .confession-card,
+    .choice-item,
+    .anger-container,
+    .diary-entry,
+    .add-diary,
+    .nickname-bar {
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .weather-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.80), rgba(255,250,252,0.72));
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      padding: 22px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .city {
+      font-size: clamp(16px, 4vw, 18px);
+      font-weight: 700;
+      color: #b95b7d;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .city span {
+      background: linear-gradient(135deg, #ffe1ea, #fff0f4);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: clamp(12px, 3vw, 14px);
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(255, 191, 212, 0.4);
+    }
+
+    .city-input {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .city-input input,
+    .nickname-bar input,
+    .add-diary textarea {
+      border: 1px solid rgba(240, 197, 211, 0.65);
+      background: rgba(255,255,255,0.88);
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.8), 0 4px 10px rgba(234,111,149,0.05);
+    }
+
+    .city-input input {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: clamp(14px, 3vw, 16px);
+      outline: none;
+    }
+
+    .city-input button,
+    .nickname-bar button,
+    .back-btn {
+      padding: 12px 18px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: white;
+      font-size: clamp(14px, 3vw, 16px);
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(234,111,149,0.22);
+    }
+
+    .city-input button,
+    .nickname-bar button,
+    .add-diary button,
+    .back-btn,
+    .btn-yes,
+    .btn-no,
+    .heart-btn,
+    .anger-btn,
+    .choice-item {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease, background 0.18s ease;
+    }
+
+    .city-input button:hover,
+    .nickname-bar button:hover,
+    .add-diary button:hover,
+    .btn-yes:hover,
+    .back-btn:hover,
+    .choice-item:hover {
+      transform: translateY(-2px);
+    }
+
+    .location-status {
+      font-size: clamp(11px, 2.5vw, 13px);
+      color: #a46178;
+      margin-bottom: 10px;
+      padding: 7px 12px;
+      background: rgba(255, 255, 255, 0.72);
+      border-radius: 999px;
+      display: inline-block;
+      border: 1px solid rgba(255, 201, 219, 0.4);
+    }
+
+    .weather-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .weather-temp {
+      font-size: clamp(52px, 12vw, 70px);
+      font-weight: 300;
+      color: #51424a;
+      letter-spacing: -2px;
+    }
+
+    .weather-temp small {
+      font-size: clamp(20px, 5vw, 24px);
+      font-weight: 500;
+      color: #b95b7d;
+    }
+
+    .weather-icon {
+      font-size: clamp(64px, 16vw, 84px);
+      filter: drop-shadow(2px 8px 12px rgba(0,0,0,0.12));
+    }
+
+    .weather-detail {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+      color: #6b6b6b;
+      font-size: clamp(13px, 3vw, 15px);
+    }
+
+    .weather-detail div {
+      background: rgba(255,255,255,0.72);
+      padding: 12px 10px;
+      border-radius: 18px;
+      box-shadow: var(--shadow-soft);
+      text-align: center;
+      border: 1px solid rgba(255, 209, 223, 0.32);
+    }
+
+    .heart-section {
+      background: linear-gradient(180deg, rgba(255,243,246,0.82), rgba(255,237,242,0.70));
+      border-radius: 32px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      border: 1px solid rgba(255, 193, 214, 0.3);
+    }
+
+    .dynamic-text {
+      font-size: clamp(16px, 4vw, 18px);
+      font-weight: 600;
+      color: #b95b7d;
+      margin-bottom: 22px;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 18px;
+      background: rgba(255,255,255,0.78);
+      border-radius: 22px;
+      line-height: 1.6;
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(255, 203, 219, 0.35);
+    }
+
+    .heart-btn {
+      width: clamp(106px, 25vw, 124px);
+      height: clamp(106px, 25vw, 124px);
+      margin: 16px auto 24px;
+      background: radial-gradient(circle at 30% 30%, #ffbfd0, #ff90ae 55%, #ea6f95 100%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 18px 35px rgba(255, 120, 160, 0.35);
+      cursor: pointer;
+      animation: heartbeat 1.5s infinite ease-in-out;
+      border: 3px solid rgba(255, 255, 255, 0.78);
+    }
+
+    .heart-btn.active {
+      animation: heartbeat 1s infinite, glow 1.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes glow {
+      from { box-shadow: 0 8px 15px rgba(255,120,120,0.5); }
+      to { box-shadow: 0 14px 30px rgba(255,100,140,0.68), 0 0 20px rgba(255,100,140,0.28); }
+    }
+
+    .heart-btn:active { transform: scale(0.96); }
+
+    .heart-btn svg {
+      width: clamp(52px, 12vw, 62px);
+      height: clamp(52px, 12vw, 62px);
+      fill: white;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.18));
+    }
+
+    @keyframes heartbeat {
+      0% { transform: scale(1); }
+      25% { transform: scale(1.08); }
+      35% { transform: scale(1); }
+      45% { transform: scale(1.04); }
+      55% { transform: scale(1); }
+      100% { transform: scale(1); }
+    }
+
+    .heart-hint {
+      font-size: clamp(14px, 3vw, 16px);
+      color: #946573;
+      letter-spacing: 0.2px;
+    }
+
+    #confession {
+      justify-content: flex-start;
+      align-items: center;
+      padding: 42px 20px 20px;
+      text-align: center;
+      position: relative;
+      overflow-y: auto;
+    }
+
+    .floating-heart {
+      position: absolute;
+      color: rgba(255, 100, 145, 0.28);
+      animation: floatUp 15s linear infinite;
+      bottom: -50px;
+      z-index: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.5); opacity: 0; }
+      20% { opacity: 0.8; }
+      100% { transform: translateY(-120vh) scale(1.2); opacity: 0; }
+    }
+
+    .confession-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(255,248,250,0.92));
+      border: 1px solid rgba(255, 205, 221, 0.55);
+      border-radius: 24px;
+      padding: 34px 26px;
+      width: 100%;
+      max-width: 540px;
+      box-shadow: var(--shadow);
+      position: relative;
+      z-index: 10;
+      margin-bottom: 20px;
+      background-image: linear-gradient(rgba(255, 221, 231, 0.6) 1px, transparent 1px);
+      background-size: 100% 2.55em;
+      line-height: 2.55em;
+    }
+
+    .confession-card::before {
+      content: "💌";
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 40px;
+      background: #fff;
+      padding: 0 12px;
+      border-radius: 50%;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .confession-text {
+      font-family: 'Noto Serif SC', 'Caveat', serif;
+      font-size: clamp(16px, 4vw, 20px);
+      color: #5e3a3a;
+      white-space: pre-line;
+      margin-bottom: 20px;
+      text-align: left;
+      padding: 8px 6px;
+    }
+
+    .text-line {
+      display: block;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      margin-bottom: 0.5em;
+    }
+
+    .text-line.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .button-group {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 20;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+      margin-top: 10px;
+      pointer-events: none;
+    }
+
+    .button-group.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .btn-yes, .btn-no {
+      padding: 14px 32px;
+      border: none;
+      border-radius: 999px;
+      font-size: clamp(16px, 4vw, 19px);
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--shadow-soft);
+      font-family: 'Quicksand', sans-serif;
+    }
+
+    .btn-yes {
+      background: linear-gradient(135deg, #f46b93, #ff9ab2);
+      color: white;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-yes::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+      transition: 0.5s;
+    }
+
+    .btn-yes:hover::after {
+      left: 100%;
+    }
+
+    .btn-yes:active, .btn-no:active, .back-btn:active, .anger-btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-yes:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .btn-no {
+      background: rgba(255,255,255,0.9);
+      color: #9b7b88;
+      border: 1px solid rgba(255, 208, 221, 0.65);
+      position: relative;
+    }
+
+    #outcome {
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .outcome-title {
+      font-size: clamp(30px, 7vw, 40px);
+      font-family: 'Caveat', cursive;
+      color: #b95b7d;
+      margin-bottom: 20px;
+      text-shadow: 0 2px 3px rgba(255,255,255,0.9);
+    }
+
+    .outcome-message {
+      font-size: clamp(18px, 4.5vw, 22px);
+      color: #5e3a3a;
+      margin-bottom: 30px;
+      background: rgba(255,255,255,0.86);
+      padding: 22px 24px;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255, 207, 221, 0.38);
+    }
+
+    #choicePage {
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .choice-header {
+      font-family: 'Caveat', cursive;
+      font-size: 36px;
+      color: #b95b7d;
+      margin-bottom: 12px;
+      text-shadow: 2px 2px 0 rgba(255,210,210,0.32);
+    }
+
+    .choice-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      width: 100%;
+      max-width: 430px;
+    }
+
+    .choice-item {
+      background: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(255,248,250,0.88));
+      border-radius: 28px;
+      padding: 28px 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255, 204, 220, 0.4);
+      cursor: pointer;
+    }
+
+    .choice-item .emoji {
+      font-size: 60px;
+      margin-bottom: 15px;
+      filter: drop-shadow(0 4px 4px rgba(0,0,0,0.08));
+    }
+
+    .choice-item .title {
+      font-size: 30px;
+      font-weight: 700;
+      color: #b95b7d;
+      font-family: 'Caveat', cursive;
+      margin-bottom: 8px;
+    }
+
+    .choice-item .desc {
+      font-size: 16px;
+      color: #7e5a5a;
+      text-align: center;
+    }
+
+    .home-tip {
+      margin-top: 24px;
+      font-size: 14px;
+      color: #b95b7d;
+      background: rgba(255,255,240,0.84);
+      padding: 12px 24px;
+      border-radius: 999px;
+      display: inline-block;
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(255, 220, 179, 0.4);
+      cursor: pointer;
+    }
+
+    #angerPage {
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .anger-container {
+      background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(255,247,248,0.9));
+      border-radius: 30px;
+      padding: 32px 22px;
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      border: 1px solid rgba(255, 196, 207, 0.55);
+      box-shadow: var(--shadow);
+    }
+
+    .anger-container h2 {
+      font-family: 'Caveat', cursive;
+      font-size: 42px;
+      color: #b95b7d;
+      margin-bottom: 4px;
+    }
+
+    .anger-container p {
+      font-size: 18px;
+      color: #5e3a3a;
+    }
+
+    .anger-btn {
+      width: 100%;
+      padding: 16px !important;
+      font-size: 18px !important;
+      margin: 2px 0;
+    }
+
+    .back-btn {
+      color: white;
+      font-size: 16px;
+      margin-top: 8px;
+    }
+
+    #diary {
+      padding: 10px 2px;
+    }
+
+    .diary-header {
+      font-family: 'Caveat', cursive;
+      font-size: clamp(30px, 7vw, 40px);
+      color: #b95b7d;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .love-days {
+      text-align: center;
+      font-size: clamp(14px, 3vw, 16px);
+      color: #b95b7d;
+      margin-bottom: 20px;
+      background: rgba(255,255,255,0.76);
+      padding: 10px 18px;
+      border-radius: 999px;
+      display: inline-block;
+      align-self: center;
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(255, 207, 221, 0.4);
+    }
+
+    .nickname-bar {
+      background: rgba(255,255,255,0.84);
+      border-radius: 22px;
+      padding: 12px;
+      margin-bottom: 15px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      box-shadow: var(--shadow-soft);
+      border: 1px solid rgba(255, 207, 221, 0.38);
+    }
+
+    .nickname-bar input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 16px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .nickname-bar button {
+      white-space: nowrap;
+      font-weight: 700;
+    }
+
+    .diary-entries {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 18px;
+      max-height: 42%;
+      overflow-y: auto;
+      padding: 4px 2px 8px;
+    }
+
+    .diary-entry {
+      background: linear-gradient(180deg, rgba(255,255,255,0.88), rgba(255,248,250,0.84));
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: var(--shadow-soft);
+      position: relative;
+      border: 1px solid rgba(255, 208, 223, 0.35);
+    }
+
+    .entry-date {
+      font-weight: 700;
+      color: #b95b7d;
+      margin-bottom: 10px;
+      font-size: clamp(14px, 3vw, 15px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .entry-author {
+      background: linear-gradient(135deg, #ffe1ea, #fff3f7);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: #b95b7d;
+      border: 1px solid rgba(255, 205, 219, 0.5);
+    }
+
+    .entry-content {
+      font-size: clamp(14px, 3vw, 16px);
+      line-height: 1.72;
+      white-space: pre-line;
+      color: #5a464e;
+    }
+
+    .add-diary {
+      background: rgba(255,255,255,0.86);
+      border-radius: 24px;
+      padding: 18px;
+      margin: 10px 0 20px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255, 208, 223, 0.35);
+    }
+
+    .add-diary textarea {
+      width: 100%;
+      padding: 16px;
+      border-radius: 18px;
+      font-family: 'Quicksand', sans-serif;
+      font-size: clamp(16px, 4vw, 18px);
+      resize: vertical;
+      min-height: 120px;
+      outline: none;
+    }
+
+    .add-diary button {
+      width: 100%;
+      margin-top: 14px;
+      background: linear-gradient(135deg, #f46b93, #ff9ab2);
+      color: white;
+      border: none;
+      border-radius: 18px;
+      padding: 16px;
+      font-size: clamp(17px, 4.5vw, 19px);
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 12px 24px rgba(234,111,149,0.22);
+    }
+
+    .footer-note {
+      margin-top: 10px;
+      font-size: clamp(11px, 2.5vw, 13px);
+      color: #9f8a92;
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    #app.weather-01d { background-image: url('https://images.unsplash.com/photo-1506197603052-3cc9c3a201bd?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-01n { background-image: url('https://images.unsplash.com/photo-1473170577235-481283a68848?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-02d { background-image: url('https://images.unsplash.com/photo-1534088568595-a066f410bcda?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-02n { background-image: url('https://images.unsplash.com/photo-1519331379826-f10be5486c6f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-03d, #app.weather-04d { background-image: url('https://images.unsplash.com/photo-1584970125669-1bccd418e60?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-03n, #app.weather-04n { background-image: url('https://images.unsplash.com/photo-1516483638261-f4dbaf036963?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-09d, #app.weather-10d { background-image: url('https://images.unsplash.com/photo-1527380992511-29ca89417e94?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-09n, #app.weather-10n { background-image: url('https://images.unsplash.com/photo-1500333079642-4e15e7e523b1?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-11d, #app.weather-11n { background-image: url('https://images.unsplash.com/photo-1531747112606-12250cb35726?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-13d, #app.weather-13n { background-image: url('https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-50d, #app.weather-50n { background-image: url('https://images.unsplash.com/photo-1507608616759-54f48f0af0ee?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+    #app.weather-default { background-image: url('https://images.unsplash.com/photo-1585076643724-1a2446e27e9f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); }
+
+    @media (max-width: 480px) {
+      #app { padding: 14px; }
+      .weather-card, .heart-section, .confession-card, .choice-item, .anger-container, .add-diary {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+      .weather-detail { grid-template-columns: 1fr; }
+      .city-input, .nickname-bar { flex-direction: column; }
+      .city-input button, .nickname-bar button { width: 100%; }
+      .button-group { flex-direction: column; width: 100%; }
+      .btn-yes, .btn-no { width: 100%; }
+      .entry-date { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="weather-default">
+    <canvas id="confetti-canvas"></canvas>
+    <div id="global-message"></div>
+
+    <div id="splash" class="page active">
+      <div class="splash-text">
+        To 高郁钧
+        <br />
+        <small>这个 App，全世界只为你一个人而写。</small>
+      </div>
+    </div>
+
+    <div id="home" class="page">
+      <div class="weather-card" id="weatherCard">
+        <div class="city">
+          🌆
+          <span id="cityPrefix">当前位置</span>
+          <span id="cityName">正在定位...</span>
+        </div>
+        <div class="location-status" id="locationStatus">获取位置权限中...</div>
+        <div class="city-input">
+          <input type="text" id="manualCityInput" placeholder="定位失败？手动输入城市名" />
+          <button id="manualCityBtn">查询天气</button>
+        </div>
+        <div class="weather-main">
+          <div class="weather-temp" id="temperature">--° <small>C</small></div>
+          <div class="weather-icon" id="weatherIcon">⏳</div>
+        </div>
+        <div class="weather-detail">
+          <div id="humidity">湿度 --</div>
+          <div id="wind">风力 --</div>
+          <div id="aqi">空气 --</div>
+        </div>
+      </div>
+
+      <div class="heart-section">
+        <div class="dynamic-text" id="dynamicText">正在获取天气信息...</div>
+        <div class="heart-btn" id="heartBtn">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </div>
+        <div class="heart-hint">点击这颗心，我有一个秘密要告诉你</div>
+      </div>
+    </div>
+
+    <div id="confession" class="page">
+      <div id="floatingHeartsContainer"></div>
+      <div class="confession-card">
+        <div class="confession-text" id="confessionText"></div>
+      </div>
+      <div class="button-group" id="confessionButtons">
+        <button class="btn-yes" id="btnYes">我愿意 ❤️</button>
+        <button class="btn-no" id="btnNo">不要</button>
+      </div>
+    </div>
+
+    <div id="outcome" class="page">
+      <div class="outcome-title">太好了！</div>
+      <div class="outcome-message">以后每天都让我宠着你吧。</div>
+      <button class="btn-yes" id="toDiaryBtn">进入我们的世界</button>
+    </div>
+
+    <div id="choicePage" class="page">
+      <div class="choice-header">想做点什么？</div>
+      <div class="choice-cards">
+        <div class="choice-item" id="choiceDiary">
+          <div class="emoji">📔</div>
+          <div class="title">共享日记本</div>
+          <div class="desc">记录两个人的心情和故事</div>
+        </div>
+        <div class="choice-item" id="choiceAnger">
+          <div class="emoji">😤</div>
+          <div class="title">我生气了</div>
+          <div class="desc">需要立刻通知对方</div>
+        </div>
+      </div>
+      <div class="home-tip" id="backToHomeFromChoice">🏠 回到主页</div>
+    </div>
+
+    <div id="angerPage" class="page">
+      <div class="anger-container">
+        <h2>😤 我生气了 😤</h2>
+        <p>你想通知谁？</p>
+        <button class="btn-yes anger-btn" id="angerWei">通知 魏佳伟</button>
+        <button class="btn-yes anger-btn" id="angerYu">通知 高郁钧</button>
+        <button class="back-btn" id="backFromAnger">⬅️ 返回</button>
+      </div>
+    </div>
+
+    <div id="diary" class="page">
+      <div class="diary-header" id="diaryHeader">📔 高郁钧的日记本</div>
+      <div class="love-days" id="loveDays">我们已经相爱了 0 天</div>
+
+      <div class="nickname-bar">
+        <input type="text" id="diaryNickname" placeholder="你的昵称 (如: 高郁钧)" value="" />
+        <button id="saveNicknameBtn">记住</button>
+      </div>
+
+      <div class="diary-entries" id="diaryEntries"></div>
+
+      <div class="add-diary">
+        <textarea id="newDiaryContent" placeholder="写下今天的心情..."></textarea>
+        <button id="addDiaryBtn">添加日记</button>
+      </div>
+
+      <div class="footer-note">
+        Designed with ❤️ by 魏佳伟 for 高郁钧
+        <br />
+        全世界仅此一款。
+      </div>
+    </div>
+  </div>
+
+  <audio id="bgMusic" loop>
+    <source src="music.mp3" type="audio/mpeg" />
+  </audio>
+
+  <script>
+    emailjs.init("fIMytE33TcREpmack");
+
+    (function () {
+      function showMessage(msg, isError = false) {
+        const msgDiv = document.getElementById('global-message');
+        msgDiv.style.display = 'block';
+        msgDiv.style.background = isError ? 'rgba(248, 215, 218, 0.92)' : 'rgba(255, 243, 205, 0.92)';
+        msgDiv.style.color = isError ? '#721c24' : '#856404';
+        msgDiv.style.border = `1px solid ${isError ? '#f5c6cb' : '#ffeeba'}`;
+        msgDiv.innerText = msg;
+        setTimeout(() => {
+          msgDiv.style.display = 'none';
+        }, 5000);
+      }
+
+      const LOVE_START_DATE = new Date('2026-02-28');
+      const SEND_KEY_WEI = 'SCT317355T1ABhJfTPK0vM4xNRSdP4OlEt';
+      const SEND_KEY_YU = 'SCT317355T1ABhJfTPK0vM4xNRSdP4OlEt';
+
+      const SUPABASE_URL = 'https://xgvjguzkskambxggeuaa.supabase.co';
+      const SUPABASE_ANON_KEY = 'sb_publishable_MCJcw8RTqaiVO8PVH-jrwg_8ANrIzxm';
+
+      let sbClient = null;
+      let isCloudReady = false;
+
+      function initCloud() {
+        try {
+          if (!window.supabase || !window.supabase.createClient) {
+            throw new Error('Supabase SDK 未正确加载');
+          }
+          sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          isCloudReady = true;
+          console.log('✅ Supabase 初始化成功');
+          showMessage('✅ 云数据库连接成功');
+        } catch (err) {
+          console.error('❌ Supabase 初始化失败', err);
+          isCloudReady = false;
+          sbClient = null;
+          showMessage(
+            '⚠️ 云数据库连接失败，日记将存储在本地（无法共享）\n请检查：1) SDK 是否加载成功 2) diaries 表字段是否完整 3) RLS 策略是否已配置',
+            true
+          );
+        }
+      }
+
+      const iconMap = {
+        '晴': { day: '01d', night: '01n', emoji: '☀️' },
+        '多云': { day: '02d', night: '02n', emoji: '⛅' },
+        '阴': { day: '03d', night: '03n', emoji: '☁️' },
+        '小雨': { day: '09d', night: '09n', emoji: '🌧️' },
+        '中雨': { day: '10d', night: '10n', emoji: '🌧️' },
+        '大雨': { day: '10d', night: '10n', emoji: '🌧️' },
+        '雷阵雨': { day: '11d', night: '11n', emoji: '⛈️' },
+        '雪': { day: '13d', night: '13n', emoji: '❄️' },
+        '雾': { day: '50d', night: '50n', emoji: '🌫️' },
+        '默认': { day: '03d', night: '03n', emoji: '☁️' }
+      };
+
+      const weatherTexts = {
+        '01d': ['今天阳光正好，但不如你笑起来十分之一好看，高郁钧。', '晴天适合见面，更适合想你。'],
+        '01n': ['月亮很亮，但没你亮。', '晚安，希望梦里能遇见你。'],
+        '02d': ['云有点多，但我的心跳不会躲，一直为你加速。', '多云的天气，想把所有阳光都给你。'],
+        '02n': ['云遮住了月亮，但我还是能想到你的模样。'],
+        '03d': ['阴天也没关系，你就是我的小太阳。', '今天天气有点闷，但想到你就清爽了。'],
+        '03n': ['夜晚的云朵也在悄悄想你。'],
+        '04d': ['虽然是阴天，但你的笑容就是晴天。'],
+        '04n': ['云层很厚，但我对你的想念穿透一切。'],
+        '09d': ['下雨了，真希望能给你送伞，顺便见你一面。', '雨滴是天空的想念，而我在想你。'],
+        '09n': ['雨夜适合听歌，更适合想你。'],
+        '10d': ['阵雨来得快去得快，但我对你的喜欢一直都在。'],
+        '10n': ['雨夜要盖好被子，别着凉了。'],
+        '11d': ['打雷别怕，虽然不能抱着你，但我的 App 会陪着你。'],
+        '11n': ['雷雨夜，愿你睡得安稳。'],
+        '13d': ['天很冷，要不要考虑我这个自带温暖功能的男朋友？', '雪落下的声音，像我在轻轻叫你名字。'],
+        '13n': ['雪夜适合围炉夜话，和你。'],
+        '50d': ['大雾天气，看不清楚路，但我的心看你看得很清。'],
+        '50n': ['雾天出门要小心，我会担心。'],
+        'default': ['今天天气怎么样？不管怎样，你都是我心中的晴天。', '每一天，都想第一个关心你。']
+      };
+
+      function showPage(pageId) {
+        document.querySelectorAll('.page').forEach(p => {
+          p.classList.remove('active');
+          p.style.display = 'none';
+        });
+        const targetPage = document.getElementById(pageId);
+        targetPage.classList.add('active');
+        targetPage.style.display = 'flex';
+
+        if (pageId === 'confession') {
+          setTimeout(() => {
+            startConfessionAnimation();
+            createFloatingHearts();
+          }, 300);
+        } else {
+          const fh = document.getElementById('floatingHeartsContainer');
+          if (fh) fh.innerHTML = '';
+        }
+
+        if (pageId === 'diary') {
+          updateLoveDays();
+          loadDiaries();
+        }
+      }
+
+      function setWeatherBackground(weatherType) {
+        const appElement = document.getElementById('app');
+        appElement.classList.remove(
+          'weather-01d','weather-01n','weather-02d','weather-02n','weather-03d','weather-03n',
+          'weather-04d','weather-04n','weather-09d','weather-09n','weather-10d','weather-10n',
+          'weather-11d','weather-11n','weather-13d','weather-13n','weather-50d','weather-50n',
+          'weather-default'
+        );
+
+        const hour = new Date().getHours();
+        const isDay = hour >= 6 && hour <= 18;
+        const weatherIcon = iconMap[weatherType] || iconMap['默认'];
+        const bgClass = isDay ? `weather-${weatherIcon.day}` : `weather-${weatherIcon.night}`;
+        appElement.classList.add(bgClass);
+        return { emoji: weatherIcon.emoji, bgClass };
+      }
+
+      const LOCAL_STORAGE_KEY = 'gyj_diaries';
+
+      async function loadDiaries() {
+        const container = document.getElementById('diaryEntries');
+        container.innerHTML = '<div class="diary-entry" style="text-align:center;">加载中...</div>';
+
+        if (isCloudReady && sbClient) {
+          try {
+            const { data, error } = await sbClient
+              .from('diaries')
+              .select('*')
+              .order('created_at', { ascending: false });
+
+            if (error) throw error;
+
+            const entries = data || [];
+            if (entries.length === 0) {
+              container.innerHTML = '<div class="diary-entry" style="text-align:center;">还没有日记，快来写第一条吧！</div>';
+              return;
+            }
+
+            container.innerHTML = '';
+            entries.forEach(entry => {
+              const author = entry.author || '匿名';
+              const content = entry.content || '';
+              let dateStr = '未知时间';
+
+              if (entry.created_at) {
+                const date = new Date(entry.created_at);
+                dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+              }
+
+              const el = document.createElement('div');
+              el.className = 'diary-entry';
+              el.innerHTML = `
+                <div class="entry-date">
+                  <span>${dateStr}</span>
+                  <span class="entry-author">${author}</span>
+                </div>
+                <div class="entry-content">${content.replace(/\n/g, '<br>')}</div>
+              `;
+              container.appendChild(el);
+            });
+          } catch (err) {
+            console.error('云端加载失败，降级到本地', err);
+            loadLocalDiaries();
+          }
+        } else {
+          loadLocalDiaries();
+        }
+      }
+
+      function loadLocalDiaries() {
+        const container = document.getElementById('diaryEntries');
+        try {
+          const entries = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+          if (entries.length === 0) {
+            container.innerHTML = '<div class="diary-entry" style="text-align:center;">还没有本地日记，快来写第一条吧！</div>';
+            return;
+          }
+
+          container.innerHTML = '';
+          entries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+          entries.forEach(entry => {
+            const date = new Date(entry.created_at);
+            const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+            const el = document.createElement('div');
+            el.className = 'diary-entry';
+            el.innerHTML = `
+              <div class="entry-date">
+                <span>${dateStr}</span>
+                <span class="entry-author">${entry.author || '匿名'}</span>
+              </div>
+              <div class="entry-content">${(entry.content || '').replace(/\n/g, '<br>')}</div>
+            `;
+            container.appendChild(el);
+          });
+        } catch (e) {
+          container.innerHTML = '<div class="diary-entry" style="text-align:center;">本地日记读取失败</div>';
+        }
+      }
+
+      function saveLocalDiary(content, author) {
+        try {
+          const entries = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+          entries.push({
+            author: author || '匿名',
+            content,
+            created_at: new Date().toISOString()
+          });
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(entries));
+          document.getElementById('newDiaryContent').value = '';
+          loadLocalDiaries();
+          showMessage('✅ 已保存到本地');
+          return true;
+        } catch (e) {
+          alert('本地保存失败');
+          return false;
+        }
+      }
+
+      async function saveDiary(content, author) {
+        if (!content.trim()) {
+          alert('内容不能为空');
+          return false;
+        }
+        if (!author.trim()) {
+          alert('请先填写昵称');
+          return false;
+        }
+
+        if (isCloudReady && sbClient) {
+          try {
+            const { error } = await sbClient
+              .from('diaries')
+              .insert([{ author, content, created_at: new Date().toISOString() }]);
+
+            if (error) throw error;
+
+            document.getElementById('newDiaryContent').value = '';
+            await loadDiaries();
+            showMessage('✅ 已保存到云端');
+            return true;
+          } catch (err) {
+            console.error('云端保存失败，降级到本地', err);
+            return saveLocalDiary(content, author);
+          }
+        }
+
+        return saveLocalDiary(content, author);
+      }
+
+      function updateLoveDays() {
+        const today = new Date();
+        const diffTime = today - LOVE_START_DATE;
+        const diffDays = Math.max(0, Math.floor(diffTime / (1000 * 60 * 60 * 24)));
+        document.getElementById('loveDays').innerText = `我们已经相爱了 ${diffDays} 天`;
+      }
+
+      function getWeatherDescription(code) {
+        if ([0].includes(code)) return '晴';
+        if ([1, 2].includes(code)) return '多云';
+        if ([3].includes(code)) return '阴';
+        if ([45, 48].includes(code)) return '雾';
+        if ([51, 53, 55, 56, 57, 61, 63, 80].includes(code)) return '小雨';
+        if ([65, 81, 82].includes(code)) return '中雨';
+        if ([66, 67].includes(code)) return '大雨';
+        if ([95, 96, 99].includes(code)) return '雷阵雨';
+        if ([71, 73, 75, 77, 85, 86].includes(code)) return '雪';
+        return '默认';
+      }
+
+      async function initWeather() {
+        if (!navigator.geolocation) {
+          document.getElementById('locationStatus').innerText = '设备不支持定位，请手动输入城市';
+          document.getElementById('cityName').innerText = '未定位';
+          document.getElementById('weatherIcon').innerText = '☁️';
+          document.getElementById('dynamicText').innerText = '不管天气如何，我都想关心你。';
+          return;
+        }
+
+        document.getElementById('locationStatus').innerText = '正在获取地理位置...';
+        navigator.geolocation.getCurrentPosition(async pos => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          try {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&wind_speed_unit=kmh&timezone=auto`;
+            const res = await fetch(url);
+            const data = await res.json();
+            const current = data.current;
+            const temp = Math.round(current.temperature_2m);
+            const humidity = Math.round(current.relative_humidity_2m);
+            const wind = Math.round(current.wind_speed_10m);
+            const weatherDesc = getWeatherDescription(current.weather_code);
+            updateWeatherDisplay(temp, humidity, wind, weatherDesc, `纬度${lat.toFixed(2)}, 经度${lon.toFixed(2)}`);
+            document.getElementById('locationStatus').innerText = '已获取当前位置天气';
+          } catch (e) {
+            console.error(e);
+            document.getElementById('locationStatus').innerText = '天气获取失败，请手动输入城市';
+            document.getElementById('cityName').innerText = '获取失败';
+            document.getElementById('weatherIcon').innerText = '☁️';
+            document.getElementById('dynamicText').innerText = '虽然天气没拿到，但我的关心已经送达。';
+          }
+        }, () => {
+          document.getElementById('locationStatus').innerText = '定位失败，请手动输入城市';
+          document.getElementById('cityName').innerText = '未定位';
+          document.getElementById('weatherIcon').innerText = '☁️';
+          document.getElementById('dynamicText').innerText = '定位没成功也没关系，我还是会想你。';
+        }, {
+          enableHighAccuracy: true,
+          timeout: 8000,
+          maximumAge: 0
+        });
+      }
+
+      async function getWeatherByCityName(cityName) {
+        try {
+          document.getElementById('locationStatus').innerText = '正在查询城市天气...';
+          const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=zh&format=json`);
+          const geoData = await geoRes.json();
+          if (!geoData.results || !geoData.results.length) {
+            throw new Error('未找到该城市');
+          }
+
+          const place = geoData.results[0];
+          const weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&wind_speed_unit=kmh&timezone=auto`);
+          const weatherData = await weatherRes.json();
+          const current = weatherData.current;
+          updateWeatherDisplay(
+            Math.round(current.temperature_2m),
+            Math.round(current.relative_humidity_2m),
+            Math.round(current.wind_speed_10m),
+            getWeatherDescription(current.weather_code),
+            place.name
+          );
+          document.getElementById('locationStatus').innerText = '已切换为手动查询城市';
+        } catch (e) {
+          alert('城市查询失败：' + e.message);
+        }
+      }
+
+      function updateWeatherDisplay(temp, humidity, wind, weatherDesc, locationText) {
+        document.getElementById('cityName').innerText = locationText;
+        document.getElementById('temperature').innerHTML = `${temp}° <small>C</small>`;
+        document.getElementById('humidity').innerText = `湿度 ${humidity}%`;
+        document.getElementById('wind').innerText = `风力 ${wind} km/h`;
+        document.getElementById('aqi').innerText = `天气 ${weatherDesc}`;
+
+        const weatherInfo = setWeatherBackground(weatherDesc);
+        document.getElementById('weatherIcon').innerText = weatherInfo.emoji;
+
+        const textKey = weatherInfo.bgClass.replace('weather-', '');
+        const textList = weatherTexts[textKey] || weatherTexts.default;
+        document.getElementById('dynamicText').innerText =
+          textList[Math.floor(Math.random() * textList.length)];
+      }
+
+      document.getElementById('manualCityBtn').addEventListener('click', () => {
+        const cityName = document.getElementById('manualCityInput').value.trim();
+        if (cityName) {
+          getWeatherByCityName(cityName);
+        } else {
+          alert('请输入城市名！');
+        }
+      });
+
+      document.addEventListener('click', () => {
+        document.getElementById('bgMusic').play().catch(() => {});
+      }, { once: true });
+
+      const myConfetti = confetti.create(document.getElementById('confetti-canvas'), {
+        resize: true,
+        useWorker: true
+      });
+
+      document.getElementById('heartBtn').addEventListener('click', function () {
+        document.getElementById('bgMusic').play().catch(() => {});
+        if (localStorage.getItem('loveConfirmed') === 'true') {
+          showPage('choicePage');
+        } else {
+          showPage('confession');
+        }
+      });
+
+      const confessionRawText = `高郁钧：
+认识你之后，
+我开始关心明天的天气，
+关心你出门有没有带伞，
+关心你心情是不是和晴天一样好。
+其实，
+我真正想做的，
+不是提醒你带伞，
+而是成为那个，
+每天第一个关心你、逗你开心的人。
+所以，
+你愿意给我这个机会吗？
+做我的女朋友，好吗？`;
+
+      function startConfessionAnimation() {
+        const textContainer = document.getElementById('confessionText');
+        const buttonGroup = document.getElementById('confessionButtons');
+        textContainer.innerHTML = '';
+        buttonGroup.classList.remove('show');
+        buttonGroup.style.pointerEvents = 'none';
+
+        const lines = confessionRawText.split('\n');
+        let delay = 0;
+
+        lines.forEach((line, index) => {
+          setTimeout(() => {
+            const p = document.createElement('div');
+            p.className = 'text-line';
+            p.innerText = line;
+            textContainer.appendChild(p);
+            p.offsetHeight;
+            p.classList.add('visible');
+
+            if (index === lines.length - 1) {
+              setTimeout(() => {
+                buttonGroup.classList.add('show');
+                buttonGroup.style.pointerEvents = 'auto';
+                buttonGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }, 800);
+            }
+          }, delay);
+
+          delay += 700;
+        });
+      }
+
+      function createFloatingHearts() {
+        const container = document.getElementById('floatingHeartsContainer');
+        container.innerHTML = '';
+        for (let i = 0; i < 15; i++) {
+          const heart = document.createElement('div');
+          heart.className = 'floating-heart';
+          heart.innerHTML = '❤';
+          heart.style.left = Math.random() * 100 + '%';
+          heart.style.animationDuration = (Math.random() * 10 + 10) + 's';
+          heart.style.fontSize = (Math.random() * 20 + 10) + 'px';
+          heart.style.animationDelay = (Math.random() * 5) + 's';
+          container.appendChild(heart);
+        }
+      }
+
+      const btnNo = document.getElementById('btnNo');
+      btnNo.addEventListener('click', function () {
+        const max = 100;
+        const x = (Math.random() * max - max / 2) * 1.2;
+        const y = (Math.random() * max - max / 2) * 1.2;
+        btnNo.style.transform = `translate(${x}px, ${y}px)`;
+
+        const noTexts = [
+          '嘿嘿，点不到～',
+          '你再仔细想想？',
+          '我不信你会选我',
+          '别嘛别嘛～',
+          '再给我一次机会',
+          '选我就输啦😜',
+          '真的不再考虑一下？'
+        ];
+        alert(noTexts[Math.floor(Math.random() * noTexts.length)]);
+      });
+
+      async function sendServerChan(title, desp, key) {
+        try {
+          const response = await fetch(`https://sctapi.ftqq.com/${key}.send`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, desp })
+          });
+          const result = await response.json();
+          if (result.code === 0) {
+            return true;
+          }
+          throw new Error(result.message || '发送失败');
+        } catch (error) {
+          console.error('通知失败', error);
+          return false;
+        }
+      }
+
+      const btnYes = document.getElementById('btnYes');
+      btnYes.addEventListener('click', async function () {
+        localStorage.setItem('loveConfirmed', 'true');
+        btnYes.disabled = true;
+        btnYes.innerText = '发送中...';
+
+        const title = '高郁钧同意了告白！';
+        const content = `恭喜！高郁钧刚刚在告白页面点击了“我愿意”！
+时间：${new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}`;
+
+        await sendServerChan(title, content, SEND_KEY_WEI);
+
+        btnYes.disabled = false;
+        btnYes.innerText = '我愿意 ❤️';
+
+        const duration = 3000;
+        const end = Date.now() + duration;
+
+        (function frame() {
+          myConfetti({
+            particleCount: 5,
+            angle: 60,
+            spread: 55,
+            origin: { x: 0 },
+            colors: ['#ff8a8a', '#ffb3b3', '#ff6b6b']
+          });
+          myConfetti({
+            particleCount: 5,
+            angle: 120,
+            spread: 55,
+            origin: { x: 1 },
+            colors: ['#ff8a8a', '#ffb3b3', '#ff6b6b']
+          });
+          if (Date.now() < end) requestAnimationFrame(frame);
+        })();
+
+        setTimeout(() => {
+          showPage('choicePage');
+        }, 2000);
+      });
+
+      document.getElementById('toDiaryBtn').addEventListener('click', function () {
+        showPage('choicePage');
+      });
+
+      document.getElementById('addDiaryBtn').addEventListener('click', async () => {
+        const content = document.getElementById('newDiaryContent').value.trim();
+        const author = document.getElementById('diaryNickname').value.trim();
+        if (!content) {
+          alert('写点东西再添加吧～');
+          return;
+        }
+        await saveDiary(content, author);
+      });
+
+      document.getElementById('newDiaryContent').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          document.getElementById('addDiaryBtn').click();
+        }
+      });
+
+      const nicknameInput = document.getElementById('diaryNickname');
+      const savedNickname = localStorage.getItem('diary_nickname');
+      if (savedNickname) nicknameInput.value = savedNickname;
+
+      document.getElementById('saveNicknameBtn').addEventListener('click', () => {
+        const nickname = nicknameInput.value.trim();
+        if (nickname) {
+          localStorage.setItem('diary_nickname', nickname);
+          alert('昵称已保存');
+        } else {
+          alert('昵称不能为空');
+        }
+      });
+
+      document.getElementById('choiceDiary').addEventListener('click', function () {
+        showPage('diary');
+      });
+
+      document.getElementById('choiceAnger').addEventListener('click', function () {
+        showPage('angerPage');
+      });
+
+      document.getElementById('backToHomeFromChoice').addEventListener('click', function () {
+        showPage('home');
+      });
+
+      document.getElementById('angerWei').addEventListener('click', async function () {
+        const btn = this;
+        btn.disabled = true;
+        const originalText = btn.innerText;
+        btn.innerText = '通知中...';
+
+        const title = '😤 高郁钧生气了！';
+        const content = `高郁钧刚刚点击了“我生气了”并通知了魏佳伟。
+时间：${new Date().toLocaleString('zh-CN')}
+请魏佳伟尽快哄哄～`;
+
+        await sendServerChan(title, content, SEND_KEY_WEI);
+        alert('已通知魏佳伟 💢');
+        btn.innerText = originalText;
+        btn.disabled = false;
+      });
+
+      document.getElementById('angerYu').addEventListener('click', async function () {
+        const btn = this;
+        btn.disabled = true;
+        const originalText = btn.innerText;
+        btn.innerText = '通知中...';
+
+        const title = '😶 魏佳伟好像生气了？';
+        const content = `高郁钧，魏佳伟那边可能有点小情绪，点击了“通知高郁钧”。
+时间：${new Date().toLocaleString('zh-CN')}
+快去关心一下～`;
+
+        await sendServerChan(title, content, SEND_KEY_YU);
+        alert('已通知高郁钧 😶');
+        btn.innerText = originalText;
+        btn.disabled = false;
+      });
+
+      document.getElementById('backFromAnger').addEventListener('click', function () {
+        showPage('choicePage');
+      });
+
+      setTimeout(() => {
+        initCloud();
+        showPage('home');
+        initWeather();
+      }, 2000);
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', async () => {
+          try {
+            await navigator.serviceWorker.register('./sw.js');
+            console.log('✅ Service Worker 注册成功');
+          } catch (err) {
+            console.error('❌ Service Worker 注册失败', err);
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
